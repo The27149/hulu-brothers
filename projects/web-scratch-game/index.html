@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>刮刮乐游戏</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>刮刮乐游戏</h1>
+        
+        <div class="mode-selector">
+            <h2>选择游戏模式</h2>
+            <div class="mode-buttons">
+                <button class="mode-btn" data-mode="number">数字匹配</button>
+                <button class="mode-btn" data-mode="diamond">钻石图案</button>
+                <button class="mode-btn" data-mode="text">文字短语</button>
+                <button class="mode-btn" data-mode="line">连线模式</button>
+                <button class="mode-btn" data-mode="amount">金额显示</button>
+            </div>
+        </div>
+        
+        <div class="game-rule" id="gameRule">玩法说明：先刮开中奖区查看中奖号码，再刮开你的号码，如果号码相同即中奖！</div>
+        
+        <div class="game-container">
+            <!-- 中奖区 -->
+            <div class="win-zone">
+                <div class="zone-label">中奖区</div>
+                <div class="zone-content">
+                    <canvas id="winPrizeCanvas" width="120" height="120"></canvas>
+                    <canvas id="winScratchCanvas" width="120" height="120"></canvas>
+                </div>
+            </div>
+            
+            <!-- 玩家号码区 -->
+            <div class="player-zone">
+                <div class="zone-label">你的号码</div>
+                <div class="zone-content" id="playerNumbers">
+                    <!-- 动态生成玩家号码 -->
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button id="resetBtn">重新开始</button>
+            <div class="progress">
+                <span>刮开进度: </span>
+                <span id="progressText">0%</span>
+            </div>
+        </div>
+        
+        <div class="result" id="resultText"></div>
+    </div>
+    <script src="game.js"></script>
+</body>
+</html>

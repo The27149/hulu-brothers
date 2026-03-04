@@ -1,0 +1,1 @@
+{"commands": [{"name": "wakeup", "description": "启动 AI 团队", "prompt": "请执行 prompts/team-wakeup.md 中描述的 AI 团队启动流程", "enabled": true}]}
