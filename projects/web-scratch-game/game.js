@@ -1,548 +1,452 @@
-class ScratchGame {
-    constructor() {
-        this.winPrizeCanvas = document.getElementById('winPrizeCanvas');
-        this.winScratchCanvas = document.getElementById('winScratchCanvas');
-        this.winPrizeCtx = this.winPrizeCanvas.getContext('2d');
-        this.winScratchCtx = this.winScratchCanvas.getContext('2d');
-        
-        this.playerNumbersContainer = document.getElementById('playerNumbers');
-        this.gameRule = document.getElementById('gameRule');
-        this.resetBtn = document.getElementById('resetBtn');
-        this.progressText = document.getElementById('progressText');
-        this.resultText = document.getElementById('resultText');
-        this.modeButtons = document.querySelectorAll('.mode-btn');
-        
-        this.brushSize = 15;
-        this.currentMode = 'number';
-        this.winNumber = null;
-        this.playerNumbers = [];
-        this.scratchCells = [];
-        this.totalScratchedCells = 0;
-        this.totalCells = 0;
-        
-        this.init();
+/**
+ * 刮刮乐游戏
+ * 整合版本，无需模块
+ */
+
+// ==================== 游戏配置 ====================
+const GameConfig = {
+    canvas: {
+        width: 600,
+        height: 500
+    },
+    brush: {
+        size: 15,
+        interpolationStep: 0.5
+    },
+    progress: {
+        threshold: 0.85
+    },
+    numbers: {
+        total: 25,
+        columns: 8,
+        cellSize: 60,
+        gap: 8,
+        winCellSize: 70,
+        winGap: 10
+    },
+    rewards: {
+        number: 20,
+        diamond: 50,
+        text: 30,
+        line: 100,
+        amount: '累计'
     }
-    
-    init() {
-        this.setupModeSelector();
-        this.resetBtn.addEventListener('click', () => this.resetGame());
-        this.resetGame();
+};
+
+// ==================== 游戏模式 ====================
+const GameMode = {
+    NUMBER: 'number',
+    DIAMOND: 'diamond',
+    TEXT: 'text',
+    LINE: 'line',
+    AMOUNT: 'amount'
+};
+
+const GameModeConfig = {
+    [GameMode.NUMBER]: {
+        name: '数字匹配',
+        rule: '玩法说明：刮开整个区域，找到与中奖号码相同的号码即中奖！',
+        winCount: 1
+    },
+    [GameMode.DIAMOND]: {
+        name: '钻石图案',
+        rule: '玩法说明：刮开整个区域，找到与中奖图案相同的图案即中奖！',
+        winCount: 1
+    },
+    [GameMode.TEXT]: {
+        name: '文字短语',
+        rule: '玩法说明：刮开整个区域，找到与中奖文字相同的文字即中奖！',
+        winCount: 1
+    },
+    [GameMode.LINE]: {
+        name: '连线模式',
+        rule: '玩法说明：刮开整个区域，如果有3个相同符号连成一线即中奖！',
+        winCount: 1
+    },
+    [GameMode.AMOUNT]: {
+        name: '金额显示',
+        rule: '玩法说明：刮开整个区域，累计显示的金额获得奖励！',
+        winCount: 2
     }
+};
+
+// ==================== 数学工具 ====================
+const MathUtils = {
+    randomInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+    },
     
-    setupModeSelector() {
-        this.modeButtons.forEach(btn => {
-            btn.addEventListener('click', () => {
-                this.modeButtons.forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                this.currentMode = btn.dataset.mode;
-                this.resetGame();
-            });
-        });
-        
-        // 默认选中第一个模式
-        this.modeButtons[0].classList.add('active');
-    }
-    
-    resetGame() {
-        this.resultText.className = 'result';
-        this.resultText.style.display = 'none';
-        this.totalScratchedCells = 0;
-        this.scratchCells = [];
-        this.playerNumbers = [];
-        
-        // 根据模式更新规则说明
-        this.updateGameRule();
-        
-        // 绘制中奖区
-        this.drawWinZone();
-        this.drawScratchLayer(this.winScratchCtx, this.winScratchCanvas);
-        
-        // 绘制玩家号码区
-        this.drawPlayerZone();
-        
-        // 计算总格子数
-        this.totalCells = 1 + this.playerNumbers.length; // 中奖区 + 玩家号码区
-        this.updateProgress();
-    }
-    
-    updateGameRule() {
-        const rules = {
-            'number': '玩法说明：先刮开中奖区查看中奖号码，再刮开你的号码，如果号码相同即中奖！',
-            'diamond': '玩法说明：先刮开中奖区查看目标图案，再刮开你的号码，如果找到相同图案即中奖！',
-            'text': '玩法说明：先刮开中奖区查看中奖文字，再刮开你的号码，如果文字相同即中奖！',
-            'line': '玩法说明：刮开所有格子，如果在任意一行、列或对角线出现3个相同符号即中奖！',
-            'amount': '玩法说明：刮开所有格子，根据显示的金额获得奖励！'
-        };
-        this.gameRule.textContent = rules[this.currentMode];
-    }
-    
-    drawWinZone() {
-        const ctx = this.winPrizeCtx;
-        const canvas = this.winPrizeCanvas;
-        
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        
-        // 绘制背景
-        ctx.fillStyle = '#FFD700';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        
-        // 根据模式生成中奖内容
-        switch(this.currentMode) {
-            case 'number':
-                this.winNumber = Math.floor(Math.random() * 10);
-                this.drawNumber(ctx, this.winNumber, canvas.width / 2, canvas.height / 2, 40);
-                break;
-            case 'diamond':
-                this.winNumber = 'diamond';
-                this.drawDiamond(ctx, canvas.width / 2, canvas.height / 2, 30);
-                break;
-            case 'text':
-                const texts = ['喜', '福', '财', '吉', '运'];
-                this.winNumber = texts[Math.floor(Math.random() * texts.length)];
-                this.drawText(ctx, this.winNumber, canvas.width / 2, canvas.height / 2, 50);
-                break;
-            case 'line':
-                this.winNumber = '发';
-                this.drawText(ctx, '目标', canvas.width / 2, canvas.height / 2 - 15, 20);
-                this.drawText(ctx, this.winNumber, canvas.width / 2, canvas.height / 2 + 15, 30);
-                break;
-            case 'amount':
-                const amounts = ['5元', '10元', '20元', '50元', '100元'];
-                this.winNumber = amounts[Math.floor(Math.random() * amounts.length)];
-                this.drawText(ctx, this.winNumber, canvas.width / 2, canvas.height / 2, 24);
-                break;
-        }
-        
-        // 添加边框
-        ctx.strokeStyle = '#FF6B6B';
-        ctx.lineWidth = 3;
-        ctx.strokeRect(3, 3, canvas.width - 6, canvas.height - 6);
-    }
-    
-    drawPlayerZone() {
-        // 清空玩家号码区
-        this.playerNumbersContainer.innerHTML = '';
-        
-        // 根据模式生成玩家号码
-        const playerCount = this.currentMode === 'line' ? 9 : 5;
-        
-        for (let i = 0; i < playerCount; i++) {
-            let playerValue;
-            
-            switch(this.currentMode) {
-                case 'number':
-                    // 生成玩家号码，确保有一个与中奖号码相同
-                    if (i === 0) {
-                        playerValue = this.winNumber;
-                    } else {
-                        let newVal;
-                        do {
-                            newVal = Math.floor(Math.random() * 10);
-                        } while (newVal === this.winNumber);
-                        playerValue = newVal;
-                    }
-                    break;
-                    
-                case 'diamond':
-                    // 生成玩家图案，确保有一个钻石
-                    if (i === 0) {
-                        playerValue = 'diamond';
-                    } else {
-                        playerValue = 'star';
-                    }
-                    break;
-                    
-                case 'text':
-                    const texts = ['喜', '福', '财', '吉', '运'];
-                    if (i === 0) {
-                        playerValue = this.winNumber;
-                    } else {
-                        let newVal;
-                        do {
-                            newVal = texts[Math.floor(Math.random() * texts.length)];
-                        } while (newVal === this.winNumber);
-                        playerValue = newVal;
-                    }
-                    break;
-                    
-                case 'line':
-                    const symbols = ['发', '财', '进', '宝'];
-                    playerValue = symbols[Math.floor(Math.random() * symbols.length)];
-                    break;
-                    
-                case 'amount':
-                    const amounts = ['5元', '10元', '20元', '50元', '100元', '谢谢'];
-                    playerValue = amounts[Math.floor(Math.random() * amounts.length)];
-                    break;
-            }
-            
-            this.playerNumbers.push(playerValue);
-            this.createPlayerCell(playerValue, i);
-        }
-        
-        // 打乱玩家号码顺序
-        if (this.currentMode !== 'line') {
-            this.shufflePlayerNumbers();
-        }
-    }
-    
-    createPlayerCell(value, index) {
-        const cell = document.createElement('div');
-        cell.className = 'number-cell';
-        cell.dataset.index = index;
-        cell.dataset.value = value;
-        
-        const prizeCanvas = document.createElement('canvas');
-        prizeCanvas.className = 'prize-canvas';
-        prizeCanvas.width = 80;
-        prizeCanvas.height = 80;
-        
-        const scratchCanvas = document.createElement('canvas');
-        scratchCanvas.className = 'scratch-canvas';
-        scratchCanvas.width = 80;
-        scratchCanvas.height = 80;
-        
-        cell.appendChild(prizeCanvas);
-        cell.appendChild(scratchCanvas);
-        this.playerNumbersContainer.appendChild(cell);
-        
-        // 绘制玩家号码
-        const ctx = prizeCanvas.getContext('2d');
-        ctx.fillStyle = '#FFD700';
-        ctx.fillRect(0, 0, 80, 80);
-        
-        switch(this.currentMode) {
-            case 'number':
-                this.drawNumber(ctx, value, 40, 40, 30);
-                break;
-            case 'diamond':
-                if (value === 'diamond') {
-                    this.drawDiamond(ctx, 40, 40, 25);
-                } else {
-                    this.drawStar(ctx, 40, 40, 25);
-                }
-                break;
-            case 'text':
-            case 'line':
-                this.drawText(ctx, value, 40, 40, 35);
-                break;
-            case 'amount':
-                this.drawText(ctx, value, 40, 40, 18);
-                break;
-        }
-        
-        // 添加边框
-        ctx.strokeStyle = '#FF6B6B';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(2, 2, 76, 76);
-        
-        // 绘制刮刮层
-        const scratchCtx = scratchCanvas.getContext('2d');
-        this.drawScratchLayer(scratchCtx, scratchCanvas);
-        
-        // 添加刮擦事件
-        this.setupScratchEvents(scratchCanvas, scratchCtx, index);
-        
-        // 保存引用
-        this.scratchCells.push({
-            canvas: scratchCanvas,
-            ctx: scratchCtx,
-            scratched: false,
-            index: index
-        });
-    }
-    
-    shufflePlayerNumbers() {
-        const cells = this.playerNumbersContainer.querySelectorAll('.number-cell');
-        const values = this.playerNumbers;
-        
-        // 打乱数组
-        for (let i = values.length - 1; i > 0; i--) {
+    shuffleArray(array) {
+        const newArray = [...array];
+        for (let i = newArray.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
-            [values[i], values[j]] = [values[j], values[i]];
+            [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
         }
-        
-        // 更新单元格
-        cells.forEach((cell, index) => {
-            cell.dataset.value = values[index];
-            const prizeCanvas = cell.querySelector('.prize-canvas');
-            const ctx = prizeCanvas.getContext('2d');
-            
-            ctx.clearRect(0, 0, 80, 80);
-            ctx.fillStyle = '#FFD700';
-            ctx.fillRect(0, 0, 80, 80);
-            
-            switch(this.currentMode) {
-                case 'number':
-                    this.drawNumber(ctx, values[index], 40, 40, 30);
-                    break;
-                case 'diamond':
-                    if (values[index] === 'diamond') {
-                        this.drawDiamond(ctx, 40, 40, 25);
-                    } else {
-                        this.drawStar(ctx, 40, 40, 25);
-                    }
-                    break;
-                case 'text':
-                    this.drawText(ctx, values[index], 40, 40, 35);
-                    break;
-                case 'amount':
-                    this.drawText(ctx, values[index], 40, 40, 18);
-                    break;
-            }
-            
-            ctx.strokeStyle = '#FF6B6B';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(2, 2, 76, 76);
-        });
-    }
+        return newArray;
+    },
     
-    drawScratchLayer(ctx, canvas) {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.globalCompositeOperation = 'source-over';
-        
-        // 绘制灰色刮刮层
-        ctx.fillStyle = '#C0C0C0';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        
-        // 添加纹理效果
-        ctx.fillStyle = '#A0A0A0';
-        for (let i = 0; i < 200; i++) {
-            const x = Math.random() * canvas.width;
-            const y = Math.random() * canvas.height;
-            ctx.fillRect(x, y, 2, 2);
+    randomChoice(array) {
+        return array[MathUtils.randomInt(0, array.length - 1)];
+    }
+};
+
+// ==================== Canvas工具 ====================
+const CanvasUtils = {
+    drawRect(ctx, x, y, width, height, fillStyle, strokeStyle, lineWidth) {
+        if (fillStyle) {
+            ctx.fillStyle = fillStyle;
+            ctx.fillRect(x, y, width, height);
         }
-        
-        // 添加文字提示
-        ctx.fillStyle = '#666666';
-        ctx.font = 'bold 14px Arial';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('刮开', canvas.width / 2, canvas.height / 2);
-    }
-    
-    setupScratchEvents(canvas, ctx, index) {
-        let isScratching = false;
-        
-        const scratch = (e) => {
-            if (!isScratching) return;
-            
-            const rect = canvas.getBoundingClientRect();
-            const x = e.clientX - rect.left;
-            const y = e.clientY - rect.top;
-            
-            ctx.globalCompositeOperation = 'destination-out';
-            ctx.beginPath();
-            ctx.arc(x, y, this.brushSize, 0, Math.PI * 2);
-            ctx.fill();
-            
-            this.checkScratchProgress(canvas, ctx, index);
-        };
-        
-        canvas.addEventListener('mousedown', (e) => {
-            isScratching = true;
-            scratch(e);
-        });
-        
-        canvas.addEventListener('mousemove', scratch);
-        
-        canvas.addEventListener('mouseup', () => isScratching = false);
-        canvas.addEventListener('mouseleave', () => isScratching = false);
-        
-        // 触摸事件
-        canvas.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            isScratching = true;
-            scratch(e.touches[0]);
-        });
-        
-        canvas.addEventListener('touchmove', (e) => {
-            e.preventDefault();
-            scratch(e.touches[0]);
-        });
-        
-        canvas.addEventListener('touchend', () => isScratching = false);
-        
-        // 中奖区也需要刮擦事件
-        if (canvas === this.winScratchCanvas) {
-            this.winScratchEvents = { canvas, ctx, scratch, isScratching: () => isScratching, setScratching: (v) => isScratching = v };
+        if (strokeStyle) {
+            ctx.strokeStyle = strokeStyle;
+            ctx.lineWidth = lineWidth || 1;
+            ctx.strokeRect(x, y, width, height);
         }
-    }
+    },
     
-    // 为中奖区添加刮擦事件
-    setupWinScratchEvents() {
-        let isScratching = false;
-        const canvas = this.winScratchCanvas;
-        const ctx = this.winScratchCtx;
-        
-        const scratch = (e) => {
-            if (!isScratching) return;
-            
-            const rect = canvas.getBoundingClientRect();
-            const x = e.clientX - rect.left;
-            const y = e.clientY - rect.top;
-            
-            ctx.globalCompositeOperation = 'destination-out';
-            ctx.beginPath();
-            ctx.arc(x, y, this.brushSize, 0, Math.PI * 2);
-            ctx.fill();
-            
-            this.checkScratchProgress(canvas, ctx, 'win');
-        };
-        
-        canvas.addEventListener('mousedown', (e) => {
-            isScratching = true;
-            scratch(e);
-        });
-        
-        canvas.addEventListener('mousemove', scratch);
-        
-        canvas.addEventListener('mouseup', () => isScratching = false);
-        canvas.addEventListener('mouseleave', () => isScratching = false);
-        
-        canvas.addEventListener('touchstart', (e) => {
-            e.preventDefault();
-            isScratching = true;
-            scratch(e.touches[0]);
-        });
-        
-        canvas.addEventListener('touchmove', (e) => {
-            e.preventDefault();
-            scratch(e.touches[0]);
-        });
-        
-        canvas.addEventListener('touchend', () => isScratching = false);
-    }
+    drawText(ctx, text, x, y, fontSize, fontFamily, fillStyle, align, baseline) {
+        ctx.font = `${fontSize}px ${fontFamily}`;
+        ctx.fillStyle = fillStyle;
+        ctx.textAlign = align || 'center';
+        ctx.textBaseline = baseline || 'middle';
+        ctx.fillText(text, x, y);
+    },
     
-    checkScratchProgress(canvas, ctx, index) {
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    drawCircle(ctx, x, y, radius) {
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+    },
+    
+    clearCanvas(ctx, width, height) {
+        ctx.clearRect(0, 0, width, height);
+    },
+    
+    setCompositeOperation(ctx, operation) {
+        ctx.globalCompositeOperation = operation;
+    },
+    
+    getImageData(ctx, width, height) {
+        return ctx.getImageData(0, 0, width, height);
+    },
+    
+    countTransparentPixels(imageData) {
         const pixels = imageData.data;
-        let transparentPixels = 0;
-        
+        let count = 0;
         for (let i = 3; i < pixels.length; i += 4) {
             if (pixels[i] === 0) {
-                transparentPixels++;
+                count++;
             }
         }
+        return count;
+    }
+};
+
+// ==================== 号码生成器 ====================
+const NumberGenerator = {
+    generateWinNumbers(mode, count = 1) {
+        const winNumbers = [];
         
-        const progress = transparentPixels / (pixels.length / 4);
-        
-        // 如果刮开超过70%，完全清除
-        if (progress >= 0.7) {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (let i = 0; i < count; i++) {
+            let winValue;
             
-            if (index === 'win') {
-                if (!this.scratchCells.find(c => c.index === 'win')) {
-                    this.scratchCells.push({ canvas, ctx, scratched: true, index: 'win' });
-                    this.totalScratchedCells++;
-                }
-            } else {
-                const cell = this.scratchCells.find(c => c.index === index);
-                if (cell && !cell.scratched) {
-                    cell.scratched = true;
-                    this.totalScratchedCells++;
-                }
+            switch(mode) {
+                case GameMode.NUMBER:
+                    winValue = MathUtils.randomInt(0, 9);
+                    break;
+                case GameMode.DIAMOND:
+                    winValue = 'diamond';
+                    break;
+                case GameMode.TEXT:
+                    const texts = ['喜', '福', '财', '吉', '运'];
+                    winValue = MathUtils.randomChoice(texts);
+                    break;
+                case GameMode.LINE:
+                    winValue = '发';
+                    break;
+                case GameMode.AMOUNT:
+                    const amounts = ['5元', '10元', '20元', '50元', '100元'];
+                    winValue = MathUtils.randomChoice(amounts);
+                    break;
             }
             
-            this.updateProgress();
+            winNumbers.push(winValue);
         }
-    }
-    
-    updateProgress() {
-        const progress = Math.floor((this.totalScratchedCells / this.totalCells) * 100);
-        this.progressText.textContent = progress + '%';
         
-        // 如果全部刮开，检查中奖结果
-        if (this.totalScratchedCells >= this.totalCells) {
-            this.checkWinResult();
-        }
-    }
+        return winNumbers;
+    },
     
-    checkWinResult() {
-        let isWin = false;
-        let winAmount = '';
+    generatePlayerNumbers(mode, total, winNumbers) {
+        const playerNumbers = [];
         
-        switch(this.currentMode) {
-            case 'number':
-                isWin = this.playerNumbers.includes(this.winNumber);
-                winAmount = isWin ? '恭喜中奖！获得20元' : '未中奖，再接再厉！';
-                break;
-                
-            case 'diamond':
-                isWin = this.playerNumbers.includes('diamond');
-                winAmount = isWin ? '恭喜中奖！获得50元' : '未中奖，再接再厉！';
-                break;
-                
-            case 'text':
-                isWin = this.playerNumbers.includes(this.winNumber);
-                winAmount = isWin ? '恭喜中奖！获得30元' : '未中奖，再接再厉！';
-                break;
-                
-            case 'line':
-                // 检查是否有3个相同符号连线
-                isWin = this.checkLineWin();
-                winAmount = isWin ? '恭喜中奖！获得100元' : '未中奖，再接再厉！';
-                break;
-                
-            case 'amount':
-                const total = this.playerNumbers.reduce((sum, val) => {
-                    if (val !== '谢谢') {
-                        return sum + parseInt(val);
+        for (let i = 0; i < total; i++) {
+            let playerValue;
+            
+            switch(mode) {
+                case GameMode.NUMBER:
+                    if (i < 2) {
+                        playerValue = winNumbers[0];
+                    } else {
+                        playerValue = MathUtils.randomInt(0, 9);
                     }
-                    return sum;
-                }, 0);
-                isWin = total > 0;
-                winAmount = isWin ? `恭喜中奖！获得${total}元` : '未中奖，再接再厉！';
-                break;
+                    break;
+                    
+                case GameMode.DIAMOND:
+                    if (i < 2) {
+                        playerValue = 'diamond';
+                    } else {
+                        playerValue = Math.random() < 0.2 ? 'diamond' : 'star';
+                    }
+                    break;
+                    
+                case GameMode.TEXT:
+                    const texts = ['喜', '福', '财', '吉', '运'];
+                    if (i < 2) {
+                        playerValue = winNumbers[0];
+                    } else {
+                        playerValue = MathUtils.randomChoice(texts);
+                    }
+                    break;
+                    
+                case GameMode.LINE:
+                    const symbols = ['发', '财', '进', '宝'];
+                    playerValue = MathUtils.randomChoice(symbols);
+                    break;
+                    
+                case GameMode.AMOUNT:
+                    const amounts = ['5元', '10元', '20元', '50元', '100元', '谢谢'];
+                    playerValue = MathUtils.randomChoice(amounts);
+                    break;
+            }
+            
+            playerNumbers.push(playerValue);
         }
         
-        this.resultText.textContent = winAmount;
-        this.resultText.className = isWin ? 'result win' : 'result lose';
-        this.resultText.style.display = 'block';
-    }
-    
-    checkLineWin() {
-        const cells = this.playerNumbers;
+        if (mode !== GameMode.LINE) {
+            return MathUtils.shuffleArray(playerNumbers);
+        }
         
-        // 检查行
-        for (let row = 0; row < 3; row++) {
-            if (cells[row * 3] === cells[row * 3 + 1] && cells[row * 3 + 1] === cells[row * 3 + 2]) {
-                return true;
+        return playerNumbers;
+    }
+};
+
+// ==================== 中奖检测器 ====================
+const WinChecker = {
+    checkWin(mode, winNumbers, playerNumbers) {
+        switch(mode) {
+            case GameMode.NUMBER:
+                return this.checkNumberMatch(winNumbers, playerNumbers);
+            case GameMode.DIAMOND:
+                return this.checkDiamondMatch(winNumbers, playerNumbers);
+            case GameMode.TEXT:
+                return this.checkTextMatch(winNumbers, playerNumbers);
+            case GameMode.LINE:
+                return this.checkLineMatch(playerNumbers);
+            case GameMode.AMOUNT:
+                return this.checkAmountMatch(playerNumbers);
+            default:
+                return false;
+        }
+    },
+    
+    getWinAmount(mode, winNumbers, playerNumbers) {
+        if (!this.checkWin(mode, winNumbers, playerNumbers)) {
+            return 0;
+        }
+        
+        switch(mode) {
+            case GameMode.NUMBER:
+                return GameConfig.rewards.number;
+            case GameMode.DIAMOND:
+                return GameConfig.rewards.diamond;
+            case GameMode.TEXT:
+                return GameConfig.rewards.text;
+            case GameMode.LINE:
+                return GameConfig.rewards.line;
+            case GameMode.AMOUNT:
+                return this.calculateAmount(playerNumbers);
+            default:
+                return 0;
+        }
+    },
+    
+    checkNumberMatch(winNumbers, playerNumbers) {
+        return playerNumbers.includes(winNumbers[0]);
+    },
+    
+    checkDiamondMatch(winNumbers, playerNumbers) {
+        return playerNumbers.includes('diamond');
+    },
+    
+    checkTextMatch(winNumbers, playerNumbers) {
+        return playerNumbers.includes(winNumbers[0]);
+    },
+    
+    checkLineMatch(playerNumbers) {
+        const cols = GameConfig.numbers.columns;
+        const rows = Math.ceil(playerNumbers.length / cols);
+        
+        // 检查水平线
+        for (let row = 0; row < rows; row++) {
+            for (let col = 0; col <= cols - 3; col++) {
+                const idx1 = row * cols + col;
+                const idx2 = row * cols + col + 1;
+                const idx3 = row * cols + col + 2;
+                if (idx3 < playerNumbers.length) {
+                    if (playerNumbers[idx1] === playerNumbers[idx2] && 
+                        playerNumbers[idx2] === playerNumbers[idx3]) {
+                        return true;
+                    }
+                }
             }
         }
         
-        // 检查列
-        for (let col = 0; col < 3; col++) {
-            if (cells[col] === cells[col + 3] && cells[col + 3] === cells[col + 6]) {
-                return true;
+        // 检查垂直线
+        for (let col = 0; col < cols; col++) {
+            for (let row = 0; row <= rows - 3; row++) {
+                const idx1 = row * cols + col;
+                const idx2 = (row + 1) * cols + col;
+                const idx3 = (row + 2) * cols + col;
+                if (idx3 < playerNumbers.length) {
+                    if (playerNumbers[idx1] === playerNumbers[idx2] && 
+                        playerNumbers[idx2] === playerNumbers[idx3]) {
+                        return true;
+                    }
+                }
             }
         }
         
         // 检查对角线
-        if (cells[0] === cells[4] && cells[4] === cells[8]) return true;
-        if (cells[2] === cells[4] && cells[4] === cells[6]) return true;
+        for (let row = 0; row <= rows - 3; row++) {
+            for (let col = 0; col <= cols - 3; col++) {
+                const idx1 = row * cols + col;
+                const idx2 = (row + 1) * cols + col + 1;
+                const idx3 = (row + 2) * cols + col + 2;
+                if (idx3 < playerNumbers.length) {
+                    if (playerNumbers[idx1] === playerNumbers[idx2] && 
+                        playerNumbers[idx2] === playerNumbers[idx3]) {
+                        return true;
+                    }
+                }
+                
+                const idx4 = row * cols + col + 2;
+                const idx5 = (row + 1) * cols + col + 1;
+                const idx6 = (row + 2) * cols + col;
+                if (idx6 < playerNumbers.length) {
+                    if (playerNumbers[idx4] === playerNumbers[idx5] && 
+                        playerNumbers[idx5] === playerNumbers[idx6]) {
+                        return true;
+                    }
+                }
+            }
+        }
         
         return false;
-    }
+    },
     
-    // 辅助绘制方法
-    drawNumber(ctx, num, x, y, size) {
-        ctx.fillStyle = '#FFF';
-        ctx.beginPath();
-        ctx.arc(x, y, size, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#FF6B6B';
-        ctx.lineWidth = 3;
-        ctx.stroke();
+    checkAmountMatch(playerNumbers) {
+        return this.calculateAmount(playerNumbers) > 0;
+    },
+    
+    calculateAmount(playerNumbers) {
+        return playerNumbers.reduce((sum, val) => {
+            if (val !== '谢谢') {
+                return sum + parseInt(val);
+            }
+            return sum;
+        }, 0);
+    }
+};
+
+// ==================== 进度计算器 ====================
+const ProgressCalculator = {
+    calculateProgress(ctx, width, height) {
+        const imageData = CanvasUtils.getImageData(ctx, width, height);
+        const transparentPixels = CanvasUtils.countTransparentPixels(imageData);
+        const totalPixels = width * height;
+        return transparentPixels / totalPixels;
+    },
+    
+    shouldClear(progress) {
+        return progress >= GameConfig.progress.threshold;
+    },
+    
+    formatProgress(progress) {
+        return Math.floor(progress * 100) + '%';
+    }
+};
+
+// ==================== 奖品渲染器 ====================
+const PrizeRenderer = {
+    currentMode: GameMode.NUMBER,
+    
+    setCurrentMode(mode) {
+        this.currentMode = mode;
+    },
+    
+    renderPrizeZone(ctx, width, height) {
+        CanvasUtils.drawRect(ctx, 0, 0, width, height, '#FFD700');
+        CanvasUtils.drawRect(ctx, 5, 5, width - 10, height - 10, null, '#FF6B6B', 4);
+    },
+    
+    renderWinZone(ctx, winNumbers) {
+        const startY = 50;
+        const cellSize = GameConfig.numbers.winCellSize;
+        const gap = GameConfig.numbers.winGap;
         
-        ctx.fillStyle = '#FF6B6B';
-        ctx.font = `bold ${size}px Arial`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(num, x, y);
-    }
+        CanvasUtils.drawText(ctx, '中奖号码', 100, 35, 18, 'Arial', '#FF6B6B');
+        
+        winNumbers.forEach((value, index) => {
+            const x = 50 + index * (cellSize + gap);
+            const y = startY;
+            
+            CanvasUtils.drawRect(ctx, x, y, cellSize, cellSize, '#FFF', '#FF6B6B', 3);
+            this.renderNumberContent(ctx, value, x + cellSize / 2, y + cellSize / 2, 35);
+        });
+    },
     
-    drawDiamond(ctx, x, y, size) {
+    renderPlayerNumbers(ctx, playerNumbers) {
+        const startY = 150;
+        const cellSize = GameConfig.numbers.cellSize;
+        const gap = GameConfig.numbers.gap;
+        const cols = GameConfig.numbers.columns;
+        
+        CanvasUtils.drawText(ctx, '你的号码', 300, 140, 18, 'Arial', '#FF6B6B');
+        
+        playerNumbers.forEach((value, index) => {
+            const col = index % cols;
+            const row = Math.floor(index / cols);
+            const x = 25 + col * (cellSize + gap);
+            const y = startY + row * (cellSize + gap);
+            
+            CanvasUtils.drawRect(ctx, x, y, cellSize, cellSize, '#FFF', '#FF6B6B', 2);
+            this.renderNumberContent(ctx, value, x + cellSize / 2, y + cellSize / 2, 25);
+        });
+    },
+    
+    renderNumberContent(ctx, value, x, y, size) {
+        switch(this.currentMode) {
+            case GameMode.NUMBER:
+                CanvasUtils.drawText(ctx, value, x, y, size, 'Arial', '#FF6B6B');
+                break;
+            case GameMode.DIAMOND:
+                if (value === 'diamond') {
+                    this.renderDiamond(ctx, x, y, size * 0.7);
+                } else {
+                    this.renderStar(ctx, x, y, size * 0.7);
+                }
+                break;
+            case GameMode.TEXT:
+            case GameMode.LINE:
+                CanvasUtils.drawText(ctx, value, x, y, size, 'Arial', '#FF6B6B');
+                break;
+            case GameMode.AMOUNT:
+                CanvasUtils.drawText(ctx, value, x, y, size * 0.6, 'Arial', '#FF6B6B');
+                break;
+        }
+    },
+    
+    renderDiamond(ctx, x, y, size) {
         ctx.beginPath();
         ctx.moveTo(x, y - size);
         ctx.lineTo(x + size * 0.7, y);
@@ -560,9 +464,9 @@ class ScratchGame {
         ctx.strokeStyle = '#4169E1';
         ctx.lineWidth = 2;
         ctx.stroke();
-    }
+    },
     
-    drawStar(ctx, x, y, size) {
+    renderStar(ctx, x, y, size) {
         ctx.beginPath();
         for (let i = 0; i < 5; i++) {
             ctx.lineTo(x + size * Math.cos((18 + i * 72) * Math.PI / 180), 
@@ -578,17 +482,226 @@ class ScratchGame {
         ctx.lineWidth = 2;
         ctx.stroke();
     }
+};
+
+// ==================== 刮擦渲染器 ====================
+const ScratchRenderer = {
+    renderScratchLayer(ctx, width, height) {
+        CanvasUtils.clearCanvas(ctx, width, height);
+        CanvasUtils.setCompositeOperation(ctx, 'source-over');
+        
+        CanvasUtils.drawRect(ctx, 0, 0, width, height, '#C0C0C0');
+        
+        ctx.fillStyle = '#A0A0A0';
+        for (let i = 0; i < 3000; i++) {
+            const x = Math.random() * width;
+            const y = Math.random() * height;
+            ctx.fillRect(x, y, 2, 2);
+        }
+        
+        CanvasUtils.drawText(ctx, '刮开此处查看号码', width / 2, height / 2, 24, 'Arial', '#666666');
+    },
     
-    drawText(ctx, text, x, y, size) {
-        ctx.fillStyle = '#FF6B6B';
-        ctx.font = `bold ${size}px Arial`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(text, x, y);
+    scratch(ctx, x, y, brushSize) {
+        CanvasUtils.setCompositeOperation(ctx, 'destination-out');
+        CanvasUtils.drawCircle(ctx, x, y, brushSize);
+    },
+    
+    scratchWithInterpolation(ctx, x, y, lastX, lastY, brushSize) {
+        if (lastX !== null && lastY !== null) {
+            const dx = x - lastX;
+            const dy = y - lastY;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            
+            if (distance > brushSize) {
+                const steps = Math.ceil(distance / (brushSize * GameConfig.brush.interpolationStep));
+                for (let i = 0; i < steps; i++) {
+                    const t = i / steps;
+                    const interpX = lastX + dx * t;
+                    const interpY = lastY + dy * t;
+                    this.scratch(ctx, interpX, interpY, brushSize);
+                }
+            }
+        }
+        
+        this.scratch(ctx, x, y, brushSize);
+    },
+    
+    clearScratchLayer(ctx, width, height) {
+        CanvasUtils.clearCanvas(ctx, width, height);
+    }
+};
+
+// ==================== 游戏主类 ====================
+class Game {
+    constructor() {
+        this.prizeCanvas = document.getElementById('prizeCanvas');
+        this.scratchCanvas = document.getElementById('scratchCanvas');
+        this.prizeCtx = this.prizeCanvas.getContext('2d');
+        this.scratchCtx = this.scratchCanvas.getContext('2d');
+        this.gameRule = document.getElementById('gameRule');
+        this.resetBtn = document.getElementById('resetBtn');
+        this.progressText = document.getElementById('progressText');
+        this.resultText = document.getElementById('resultText');
+        this.modeButtons = document.querySelectorAll('.mode-btn');
+        
+        this.currentMode = GameMode.NUMBER;
+        this.winNumbers = [];
+        this.playerNumbers = [];
+        
+        this.isScratching = false;
+        this.lastX = null;
+        this.lastY = null;
+        
+        this.init();
+    }
+    
+    init() {
+        this.setupModeSelector();
+        this.setupInputHandlers();
+        this.resetBtn.addEventListener('click', () => this.resetGame());
+        this.resetGame();
+    }
+    
+    setupModeSelector() {
+        this.modeButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                this.modeButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                this.currentMode = btn.dataset.mode;
+                this.resetGame();
+            });
+        });
+        
+        this.modeButtons[0].classList.add('active');
+    }
+    
+    setupInputHandlers() {
+        // 鼠标事件
+        this.scratchCanvas.addEventListener('mousedown', (e) => this.startScratch(e));
+        this.scratchCanvas.addEventListener('mousemove', (e) => this.scratching(e));
+        this.scratchCanvas.addEventListener('mouseup', () => this.stopScratch());
+        this.scratchCanvas.addEventListener('mouseleave', () => this.stopScratch());
+        
+        // 触摸事件
+        this.scratchCanvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            this.startScratch(e.touches[0]);
+        });
+        this.scratchCanvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            this.scratching(e.touches[0]);
+        });
+        this.scratchCanvas.addEventListener('touchend', () => this.stopScratch());
+        this.scratchCanvas.addEventListener('touchcancel', () => this.stopScratch());
+    }
+    
+    startScratch(e) {
+        this.isScratching = true;
+        this.lastX = null;
+        this.lastY = null;
+        this.handleScratch(e);
+    }
+    
+    scratching(e) {
+        if (!this.isScratching) return;
+        this.handleScratch(e);
+    }
+    
+    stopScratch() {
+        this.isScratching = false;
+        this.lastX = null;
+        this.lastY = null;
+    }
+    
+    handleScratch(e) {
+        const rect = this.scratchCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        
+        ScratchRenderer.scratchWithInterpolation(
+            this.scratchCtx, 
+            x, y, 
+            this.lastX, this.lastY, 
+            GameConfig.brush.size
+        );
+        
+        this.lastX = x;
+        this.lastY = y;
+        
+        this.updateProgress();
+    }
+    
+    resetGame() {
+        this.resultText.className = 'result';
+        this.resultText.style.display = 'none';
+        this.winNumbers = [];
+        this.playerNumbers = [];
+        
+        this.updateGameRule();
+        this.generateNumbers();
+        this.renderPrizeZone();
+        this.renderScratchLayer();
+        this.updateProgress();
+    }
+    
+    updateGameRule() {
+        const config = GameModeConfig[this.currentMode];
+        this.gameRule.textContent = config.rule;
+    }
+    
+    generateNumbers() {
+        const config = GameModeConfig[this.currentMode];
+        this.winNumbers = NumberGenerator.generateWinNumbers(this.currentMode, config.winCount);
+        this.playerNumbers = NumberGenerator.generatePlayerNumbers(
+            this.currentMode, 
+            GameConfig.numbers.total, 
+            this.winNumbers
+        );
+    }
+    
+    renderPrizeZone() {
+        const { width, height } = GameConfig.canvas;
+        
+        PrizeRenderer.setCurrentMode(this.currentMode);
+        PrizeRenderer.renderPrizeZone(this.prizeCtx, width, height);
+        PrizeRenderer.renderWinZone(this.prizeCtx, this.winNumbers);
+        PrizeRenderer.renderPlayerNumbers(this.prizeCtx, this.playerNumbers);
+    }
+    
+    renderScratchLayer() {
+        const { width, height } = GameConfig.canvas;
+        ScratchRenderer.renderScratchLayer(this.scratchCtx, width, height);
+    }
+    
+    updateProgress() {
+        const { width, height } = GameConfig.canvas;
+        const progress = ProgressCalculator.calculateProgress(this.scratchCtx, width, height);
+        
+        this.progressText.textContent = ProgressCalculator.formatProgress(progress);
+        
+        if (ProgressCalculator.shouldClear(progress)) {
+            ScratchRenderer.clearScratchLayer(this.scratchCtx, width, height);
+            this.progressText.textContent = '100%';
+            this.checkWinResult();
+        }
+    }
+    
+    checkWinResult() {
+        const isWin = WinChecker.checkWin(this.currentMode, this.winNumbers, this.playerNumbers);
+        const winAmount = WinChecker.getWinAmount(this.currentMode, this.winNumbers, this.playerNumbers);
+        
+        const message = isWin 
+            ? `恭喜中奖！获得${winAmount}元` 
+            : '未中奖，再接再厉！';
+        
+        this.resultText.textContent = message;
+        this.resultText.className = isWin ? 'result win' : 'result lose';
+        this.resultText.style.display = 'block';
     }
 }
 
-// 初始化游戏
+// ==================== 初始化 ====================
 window.addEventListener('load', () => {
-    new ScratchGame();
+    new Game();
 });

@@ -10,36 +10,11 @@
     <div class="container">
         <h1>刮刮乐游戏</h1>
         
-        <div class="mode-selector">
-            <h2>选择游戏模式</h2>
-            <div class="mode-buttons">
-                <button class="mode-btn" data-mode="number">数字匹配</button>
-                <button class="mode-btn" data-mode="diamond">钻石图案</button>
-                <button class="mode-btn" data-mode="text">文字短语</button>
-                <button class="mode-btn" data-mode="line">连线模式</button>
-                <button class="mode-btn" data-mode="amount">金额显示</button>
-            </div>
-        </div>
-        
-        <div class="game-rule" id="gameRule">玩法说明：先刮开中奖区查看中奖号码，再刮开你的号码，如果号码相同即中奖！</div>
+        <div class="game-rule" id="gameRule">玩法说明：刮开中奖区和号码区，如果找到与中奖号码相同的号码即可获得对应金额，兼中兼得！</div>
         
         <div class="game-container">
-            <!-- 中奖区 -->
-            <div class="win-zone">
-                <div class="zone-label">中奖区</div>
-                <div class="zone-content">
-                    <canvas id="winPrizeCanvas" width="120" height="120"></canvas>
-                    <canvas id="winScratchCanvas" width="120" height="120"></canvas>
-                </div>
-            </div>
-            
-            <!-- 玩家号码区 -->
-            <div class="player-zone">
-                <div class="zone-label">你的号码</div>
-                <div class="zone-content" id="playerNumbers">
-                    <!-- 动态生成玩家号码 -->
-                </div>
-            </div>
+            <canvas id="prizeCanvas" width="600" height="500"></canvas>
+            <canvas id="scratchCanvas" width="600" height="500"></canvas>
         </div>
         
         <div class="controls">
@@ -52,6 +27,10 @@
         
         <div class="result" id="resultText"></div>
     </div>
-    <script src="game.js"></script>
+    <script src="js/config.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="js/logic.js"></script>
+    <script src="js/render.js"></script>
+    <script src="js/game.js"></script>
 </body>
 </html>

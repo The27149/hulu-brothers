@@ -78,69 +78,24 @@ h1 {
 }
 
 .game-container {
-    background: #f5f5f5;
-    border-radius: 15px;
-    padding: 20px;
-    margin-bottom: 20px;
-}
-
-.win-zone, .player-zone {
-    margin-bottom: 20px;
-}
-
-.win-zone:last-child, .player-zone:last-child {
-    margin-bottom: 0;
-}
-
-.zone-label {
-    font-size: 18px;
-    font-weight: bold;
-    color: #333;
-    margin-bottom: 10px;
-}
-
-.zone-content {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 15px;
-    flex-wrap: wrap;
-}
-
-.number-cell {
     position: relative;
-    width: 80px;
-    height: 80px;
+    width: 600px;
+    height: 500px;
+    margin: 0 auto 20px;
+    border-radius: 15px;
+    overflow: hidden;
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
 }
 
-.number-cell canvas {
+#prizeCanvas {
     position: absolute;
     top: 0;
     left: 0;
-    border-radius: 10px;
-}
-
-.number-cell .prize-canvas {
     z-index: 1;
     background: #FFD700;
 }
 
-.number-cell .scratch-canvas {
-    z-index: 2;
-    cursor: pointer;
-}
-
-#winPrizeCanvas, #winScratchCanvas {
-    border-radius: 10px;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
-}
-
-#winPrizeCanvas {
-    z-index: 1;
-    background: #FFD700;
-}
-
-#winScratchCanvas {
+#scratchCanvas {
     position: absolute;
     top: 0;
     left: 0;
